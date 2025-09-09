@@ -11,6 +11,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final SupabaseClient supabase = Supabase.instance.client;
   final TextEditingController _taskController = TextEditingController();
+  List<Map<String, dynamic>> tasks = [];
 
   Future<void> addTask() async {
     final user = supabase.auth.currentUser;
@@ -23,13 +24,12 @@ class _HomePageState extends State<HomePage> {
       'title': title,
       'user_id': user.id,
       'is_done': false,
+      'created_at': DateTime.now().toIso8601String(),
     });
 
     _taskController.clear();
-    fetchTasks(); // Refresh after adding
+    fetchTasks();
   }
-
-  List<Map<String, dynamic>> tasks = [];
 
   Future<void> fetchTasks() async {
     final user = supabase.auth.currentUser;
@@ -56,6 +56,12 @@ class _HomePageState extends State<HomePage> {
     fetchTasks();
   }
 
+  Future<void> logout() async {
+    await supabase.auth.signOut();
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(context, '/login');
+  }
+
   @override
   void initState() {
     super.initState();
@@ -65,9 +71,19 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('To-Do List')),
+      backgroundColor: Colors.grey[200],
+      appBar: AppBar(
+        title: const Text('📋 To-Do List'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout),
+            onPressed: logout,
+          ),
+        ],
+      ),
       body: Column(
         children: [
+          // Add task input
           Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
@@ -75,41 +91,65 @@ class _HomePageState extends State<HomePage> {
                 Expanded(
                   child: TextField(
                     controller: _taskController,
-                    decoration: const InputDecoration(
-                      hintText: 'Enter task',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      hintText: 'Enter a new task...',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 12),
                     ),
                   ),
                 ),
                 const SizedBox(width: 10),
-                ElevatedButton(onPressed: addTask, child: const Text('Add')),
+                ElevatedButton.icon(
+                  onPressed: addTask,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add'),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
+                  ),
+                ),
               ],
             ),
           ),
+
+          // Task list
           Expanded(
             child: tasks.isEmpty
-                ? const Center(child: Text('No tasks yet!'))
+                ? const Center(
+                    child: Text(
+                      'No tasks yet! Add your first task.',
+                      style: TextStyle(fontSize: 16, color: Colors.grey),
+                    ),
+                  )
                 : ListView.builder(
                     itemCount: tasks.length,
                     itemBuilder: (context, index) {
                       final task = tasks[index];
-                      return ListTile(
-                        leading: Checkbox(
-                          value: task['is_done'],
-                          onChanged: (_) =>
-                              toggleTask(task['id'], task['is_done']),
-                        ),
-                        title: Text(
-                          task['title'],
-                          style: TextStyle(
-                            decoration: task['is_done']
-                                ? TextDecoration.lineThrough
-                                : TextDecoration.none,
+                      return Card(
+                        margin: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
+                        child: ListTile(
+                          leading: Checkbox(
+                            value: task['is_done'],
+                            onChanged: (_) =>
+                                toggleTask(task['id'], task['is_done']),
                           ),
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete, color: Colors.red),
-                          onPressed: () => deleteTask(task['id']),
+                          title: Text(
+                            task['title'],
+                            style: TextStyle(
+                              fontSize: 16,
+                              decoration: task['is_done']
+                                  ? TextDecoration.lineThrough
+                                  : TextDecoration.none,
+                            ),
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete, color: Colors.red),
+                            onPressed: () => deleteTask(task['id']),
+                          ),
                         ),
                       );
                     },
